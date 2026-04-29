@@ -69,6 +69,9 @@ mod tests {
         assert!(url.contains("code_challenge_method=S256"));
         assert!(url.contains("access_type=offline"));
         assert!(url.contains("prompt=consent"));
-        assert!(url.contains("scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail"));
+        // All three scopes must appear (`+`-separated in the encoded scope param).
+        assert!(url.contains("gmail.readonly"));
+        assert!(url.contains("gmail.modify"));
+        assert!(url.contains("gmail.settings.basic"));
     }
 }
