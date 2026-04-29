@@ -40,4 +40,5 @@ fn initialize_handshake_succeeds() {
     );
 
     child.kill().ok();
+    child.wait().ok();
 }
