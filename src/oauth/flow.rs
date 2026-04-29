@@ -170,6 +170,8 @@ pub enum ExchangeError {
     MissingRefreshToken,
     #[error("token revoked (invalid_grant)")]
     Revoked,
+    #[error("token store error: {0}")]
+    TokenStore(String),
 }
 
 const TOKEN_ENDPOINT: &str = "https://oauth2.googleapis.com/token";

@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use crate::oauth::flow::{refresh_access_token, ExchangeError};
@@ -23,6 +23,8 @@ impl GmailClient {
     pub fn new(email: String, token_store: Arc<dyn TokenStore>) -> Self {
         let http = reqwest::Client::builder()
             .user_agent(concat!("mcp-gmail-curator/", env!("CARGO_PKG_VERSION")))
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(30))
             .build()
             .expect("reqwest client");
         Self { http, email, token_store, cache: Mutex::new(None) }
@@ -43,7 +45,7 @@ impl GmailClient {
         let refresh_token = self
             .token_store
             .get_refresh_token(&self.email)
-            .map_err(|e| ExchangeError::HttpStatus { status: 0, body: e.to_string() })?;
+            .map_err(|e| ExchangeError::TokenStore(e.to_string()))?;
         let refreshed = refresh_access_token(&self.http, &refresh_token).await?;
         *cache = Some(CachedAccessToken {
             access_token: refreshed.access_token.clone(),
