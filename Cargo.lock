@@ -851,14 +851,18 @@ name = "mcp-gmail-curator"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "clap",
  "dirs",
  "keyring",
  "oauth2",
+ "rand 0.8.6",
  "reqwest",
  "rmcp",
  "serde",
  "serde_json",
+ "serde_urlencoded",
+ "sha2",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
