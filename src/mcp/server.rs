@@ -34,6 +34,11 @@ use rmcp::{
 
 use crate::gmail::client::GmailClient;
 
+/// Wrap any serializable response into a JSON `CallToolResult`.
+fn ok_json<T: serde::Serialize>(resp: T) -> Result<CallToolResult, McpError> {
+    Ok(CallToolResult::success(vec![Content::json(resp)?]))
+}
+
 #[derive(Clone)]
 pub struct GmailMcp {
     pub client: Arc<GmailClient>,
@@ -48,14 +53,12 @@ impl GmailMcp {
     /// Return the authenticated email and granted scopes for this MCP server.
     #[tool(description = "Return the authenticated email and granted OAuth scopes for this MCP server instance. No Gmail API call is made — all data is available locally.")]
     async fn whoami(&self) -> Result<CallToolResult, McpError> {
-        let resp = crate::mcp::tools::whoami::build_response(self.client.email());
-        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+        ok_json(crate::mcp::tools::whoami::build_response(self.client.email()))
     }
 
     #[tool(description = "List all labels (system + user-defined) in the mailbox.")]
     async fn list_labels(&self) -> Result<CallToolResult, McpError> {
-        let resp = crate::mcp::tools::list_labels::call(&self.client).await?;
-        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+        ok_json(crate::mcp::tools::list_labels::call(&self.client).await?)
     }
 
     #[tool(description = "List threads matching a Gmail search query. Uses Gmail search syntax (e.g. 'in:inbox newer_than:1d').")]
@@ -63,8 +66,7 @@ impl GmailMcp {
         &self,
         #[tool(aggr)] args: crate::mcp::tools::search_threads::SearchThreadsArgs,
     ) -> Result<CallToolResult, McpError> {
-        let resp = crate::mcp::tools::search_threads::call(&self.client, args).await?;
-        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+        ok_json(crate::mcp::tools::search_threads::call(&self.client, args).await?)
     }
 
     #[tool(description = "Fetch the full content of a thread by ID. format='full' (default) includes message bodies; 'minimal' skips them.")]
@@ -72,14 +74,12 @@ impl GmailMcp {
         &self,
         #[tool(aggr)] args: crate::mcp::tools::get_thread::GetThreadArgs,
     ) -> Result<CallToolResult, McpError> {
-        let resp = crate::mcp::tools::get_thread::call(&self.client, args).await?;
-        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+        ok_json(crate::mcp::tools::get_thread::call(&self.client, args).await?)
     }
 
     #[tool(description = "List all Gmail filters configured for the mailbox.")]
     async fn list_filters(&self) -> Result<CallToolResult, McpError> {
-        let resp = crate::mcp::tools::list_filters::call(&self.client).await?;
-        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+        ok_json(crate::mcp::tools::list_filters::call(&self.client).await?)
     }
 }
 

@@ -11,8 +11,7 @@ pub struct ListFiltersResponse {
 pub async fn call(client: &GmailClient) -> Result<ListFiltersResponse, McpError> {
     let raw: FilterList = client
         .request(reqwest::Method::GET, "settings/filters", &[], None)
-        .await
-        .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        .await?;
     Ok(ListFiltersResponse {
         filters: raw.filter.unwrap_or_default(),
     })

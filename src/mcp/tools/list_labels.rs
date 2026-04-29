@@ -20,8 +20,7 @@ pub struct ListLabelsResponse {
 pub async fn call(client: &GmailClient) -> Result<ListLabelsResponse, McpError> {
     let raw: LabelList = client
         .request(reqwest::Method::GET, "labels", &[], None)
-        .await
-        .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        .await?;
     Ok(ListLabelsResponse {
         labels: raw
             .labels

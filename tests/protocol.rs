@@ -44,7 +44,7 @@ fn initialize_handshake_succeeds() {
 }
 
 #[test]
-fn lists_whoami_tool() {
+fn lists_all_tools() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_mcp-gmail-curator"))
         .arg("serve")
         .env("MCP_GMAIL_CURATOR_TEST_EMAIL", "test@example.com")

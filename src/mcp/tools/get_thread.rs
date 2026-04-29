@@ -40,8 +40,7 @@ pub async fn call(client: &GmailClient, args: GetThreadArgs) -> Result<GetThread
     let q: Vec<(&str, &str)> = vec![("format", format_param)];
     let raw: ThreadFull = client
         .request(reqwest::Method::GET, &path, &q, None)
-        .await
-        .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        .await?;
 
     let messages = raw
         .messages

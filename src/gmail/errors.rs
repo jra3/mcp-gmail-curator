@@ -1,6 +1,7 @@
 use thiserror::Error;
 
 use crate::oauth::flow::ExchangeError;
+use rmcp::Error as McpError;
 
 /// Stable error codes surfaced to MCP clients.
 #[derive(Debug, Clone, Copy, serde::Serialize)]
@@ -73,6 +74,40 @@ impl GmailError {
         match e {
             ExchangeError::Revoked => GmailError::TokenRevoked,
             other => GmailError::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<GmailError> for McpError {
+    fn from(e: GmailError) -> Self {
+        let code_str = e.code().as_str();
+        let data = Some(serde_json::json!({ "code": code_str }));
+        match &e {
+            GmailError::TokenRevoked => McpError::invalid_request(
+                format!(
+                    "{code_str}: refresh token expired or revoked. Run `mcp-gmail-curator reauth`."
+                ),
+                data,
+            ),
+            GmailError::RateLimited { retry_after_secs } => {
+                let data = Some(serde_json::json!({
+                    "code": code_str,
+                    "retry_after_secs": retry_after_secs,
+                }));
+                McpError::internal_error(format!("{code_str}: Gmail API rate limit hit"), data)
+            }
+            GmailError::NotFound(msg) => {
+                McpError::invalid_params(format!("{code_str}: {msg}"), data)
+            }
+            GmailError::InvalidArgument(msg) => {
+                McpError::invalid_params(format!("{code_str}: {msg}"), data)
+            }
+            GmailError::PermissionDenied(msg) => {
+                McpError::invalid_request(format!("{code_str}: {msg}"), data)
+            }
+            GmailError::Internal(msg) => {
+                McpError::internal_error(format!("{code_str}: {msg}"), data)
+            }
         }
     }
 }

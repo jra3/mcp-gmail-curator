@@ -36,8 +36,7 @@ pub async fn call(
     }
     let raw: ThreadList = client
         .request(reqwest::Method::GET, "threads", &q, None)
-        .await
-        .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        .await?;
     Ok(SearchThreadsResponse {
         threads: raw
             .threads
