@@ -1,5 +1,5 @@
-use rmcp::Error as McpError;
 use rmcp::schemars;
+use rmcp::Error as McpError;
 use serde::{Deserialize, Serialize};
 
 use crate::gmail::client::GmailClient;
@@ -36,7 +36,10 @@ pub struct CreateFilterResponse {
     pub filter: Filter,
 }
 
-pub async fn call(client: &GmailClient, args: CreateFilterArgs) -> Result<CreateFilterResponse, McpError> {
+pub async fn call(
+    client: &GmailClient,
+    args: CreateFilterArgs,
+) -> Result<CreateFilterResponse, McpError> {
     let request = Filter {
         id: None,
         criteria: FilterCriteria {
@@ -55,7 +58,8 @@ pub async fn call(client: &GmailClient, args: CreateFilterArgs) -> Result<Create
             forward: args.action.forward,
         },
     };
-    let body = serde_json::to_value(&request).map_err(|e| McpError::internal_error(e.to_string(), None))?;
+    let body = serde_json::to_value(&request)
+        .map_err(|e| McpError::internal_error(e.to_string(), None))?;
     let raw: Filter = client
         .request(reqwest::Method::POST, "settings/filters", &[], Some(body))
         .await?;

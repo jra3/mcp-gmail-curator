@@ -35,8 +35,8 @@ fn initialize_handshake_succeeds() {
 
     assert!(line.contains("\"result\""), "unexpected response: {line}");
     assert!(
-        line.contains("mcp-gmail-curator") || line.contains("ServerInfo") || !line.is_empty(),
-        "no response in: {line}"
+        line.contains("\"name\":\"mcp-gmail-curator\""),
+        "expected server name in response: {line}"
     );
 
     child.kill().ok();
@@ -103,7 +103,10 @@ fn lists_all_tools() {
         "create_filter",
         "delete_filter",
     ] {
-        assert!(line.contains(&format!("\"{tool_name}\"")), "missing {tool_name}: {line}");
+        assert!(
+            line.contains(&format!("\"{tool_name}\"")),
+            "missing {tool_name}: {line}"
+        );
     }
 
     child.kill().ok();

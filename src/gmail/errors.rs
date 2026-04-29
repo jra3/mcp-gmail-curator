@@ -61,7 +61,9 @@ impl GmailError {
             401 => GmailError::TokenRevoked,
             403 => GmailError::PermissionDenied(body.to_string()),
             404 => GmailError::NotFound(body.to_string()),
-            429 => GmailError::RateLimited { retry_after_secs: None },
+            429 => GmailError::RateLimited {
+                retry_after_secs: None,
+            },
             _ => GmailError::Internal(format!("HTTP {status}: {body}")),
         }
     }

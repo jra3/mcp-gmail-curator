@@ -31,8 +31,8 @@ pub fn save_account(cfg: &AccountConfig) -> Result<()> {
 
 pub fn load_account() -> Result<AccountConfig> {
     let path = account_path()?;
-    let raw = std::fs::read_to_string(&path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let raw =
+        std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let cfg: AccountConfig = toml::from_str(&raw)?;
     Ok(cfg)
 }

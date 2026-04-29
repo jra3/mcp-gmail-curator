@@ -23,13 +23,10 @@
 use std::sync::Arc;
 
 use rmcp::{
-    ServerHandler, ServiceExt,
-    model::{
-        CallToolResult, Content, Implementation, ServerCapabilities, ServerInfo,
-    },
+    model::{CallToolResult, Content, Implementation, ServerCapabilities, ServerInfo},
     tool,
     transport::stdio,
-    Error as McpError,
+    Error as McpError, ServerHandler, ServiceExt,
 };
 
 use crate::gmail::client::GmailClient;
@@ -51,9 +48,13 @@ pub struct GmailMcp {
 #[tool(tool_box)]
 impl GmailMcp {
     /// Return the authenticated email and granted scopes for this MCP server.
-    #[tool(description = "Return the authenticated email and granted OAuth scopes for this MCP server instance. No Gmail API call is made — all data is available locally.")]
+    #[tool(
+        description = "Return the authenticated email and granted OAuth scopes for this MCP server instance. No Gmail API call is made — all data is available locally."
+    )]
     async fn whoami(&self) -> Result<CallToolResult, McpError> {
-        ok_json(crate::mcp::tools::whoami::build_response(self.client.email()))
+        ok_json(crate::mcp::tools::whoami::build_response(
+            self.client.email(),
+        ))
     }
 
     #[tool(description = "List all labels (system + user-defined) in the mailbox.")]
@@ -61,7 +62,9 @@ impl GmailMcp {
         ok_json(crate::mcp::tools::list_labels::call(&self.client).await?)
     }
 
-    #[tool(description = "List threads matching a Gmail search query. Uses Gmail search syntax (e.g. 'in:inbox newer_than:1d').")]
+    #[tool(
+        description = "List threads matching a Gmail search query. Uses Gmail search syntax (e.g. 'in:inbox newer_than:1d')."
+    )]
     async fn search_threads(
         &self,
         #[tool(aggr)] args: crate::mcp::tools::search_threads::SearchThreadsArgs,
@@ -69,7 +72,9 @@ impl GmailMcp {
         ok_json(crate::mcp::tools::search_threads::call(&self.client, args).await?)
     }
 
-    #[tool(description = "Fetch the full content of a thread by ID. format='full' (default) includes message bodies; 'minimal' skips them.")]
+    #[tool(
+        description = "Fetch the full content of a thread by ID. format='full' (default) includes message bodies; 'minimal' skips them."
+    )]
     async fn get_thread(
         &self,
         #[tool(aggr)] args: crate::mcp::tools::get_thread::GetThreadArgs,
@@ -82,7 +87,9 @@ impl GmailMcp {
         ok_json(crate::mcp::tools::list_filters::call(&self.client).await?)
     }
 
-    #[tool(description = "Create a new user label and return its ID. Visibility fields default to 'labelShow' / 'show'.")]
+    #[tool(
+        description = "Create a new user label and return its ID. Visibility fields default to 'labelShow' / 'show'."
+    )]
     async fn create_label(
         &self,
         #[tool(aggr)] args: crate::mcp::tools::create_label::CreateLabelArgs,
@@ -90,7 +97,9 @@ impl GmailMcp {
         ok_json(crate::mcp::tools::create_label::call(&self.client, args).await?)
     }
 
-    #[tool(description = "Add and/or remove labels on up to 1000 threads in one API call. Replaces N×label_thread + N×unlabel_thread sequences.")]
+    #[tool(
+        description = "Add and/or remove labels on up to 1000 threads in one API call. Replaces N×label_thread + N×unlabel_thread sequences."
+    )]
     async fn batch_modify_threads(
         &self,
         #[tool(aggr)] args: crate::mcp::tools::batch_modify_threads::BatchModifyArgs,
@@ -98,7 +107,9 @@ impl GmailMcp {
         ok_json(crate::mcp::tools::batch_modify_threads::call(&self.client, args).await?)
     }
 
-    #[tool(description = "Create a Gmail filter. To 'edit' a filter, delete and recreate (Gmail provides no update endpoint).")]
+    #[tool(
+        description = "Create a Gmail filter. To 'edit' a filter, delete and recreate (Gmail provides no update endpoint)."
+    )]
     async fn create_filter(
         &self,
         #[tool(aggr)] args: crate::mcp::tools::create_filter::CreateFilterArgs,
@@ -106,7 +117,9 @@ impl GmailMcp {
         ok_json(crate::mcp::tools::create_filter::call(&self.client, args).await?)
     }
 
-    #[tool(description = "Delete a Gmail filter by ID. Permanent (Gmail has no update endpoint; edit = delete + create).")]
+    #[tool(
+        description = "Delete a Gmail filter by ID. Permanent (Gmail has no update endpoint; edit = delete + create)."
+    )]
     async fn delete_filter(
         &self,
         #[tool(aggr)] args: crate::mcp::tools::delete_filter::DeleteFilterArgs,

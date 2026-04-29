@@ -25,13 +25,18 @@ pub struct MemoryTokenStore {
 
 impl Default for MemoryTokenStore {
     fn default() -> Self {
-        Self { inner: Mutex::new(HashMap::new()) }
+        Self {
+            inner: Mutex::new(HashMap::new()),
+        }
     }
 }
 
 impl TokenStore for MemoryTokenStore {
     fn put_refresh_token(&self, email: &str, token: &str) -> Result<(), TokenStoreError> {
-        self.inner.lock().unwrap().insert(email.to_string(), token.to_string());
+        self.inner
+            .lock()
+            .unwrap()
+            .insert(email.to_string(), token.to_string());
         Ok(())
     }
 
@@ -41,7 +46,9 @@ impl TokenStore for MemoryTokenStore {
             .unwrap()
             .get(email)
             .cloned()
-            .ok_or_else(|| TokenStoreError::NotFound { email: email.to_string() })
+            .ok_or_else(|| TokenStoreError::NotFound {
+                email: email.to_string(),
+            })
     }
 
     fn delete_refresh_token(&self, email: &str) -> Result<(), TokenStoreError> {
@@ -57,7 +64,9 @@ impl TokenStore for KeyringTokenStore {
     fn put_refresh_token(&self, email: &str, token: &str) -> Result<(), TokenStoreError> {
         let entry = keyring::Entry::new(KEYRING_SERVICE, &keyring_user(email))
             .map_err(|e| TokenStoreError::Backend(e.to_string()))?;
-        entry.set_password(token).map_err(|e| TokenStoreError::Backend(e.to_string()))
+        entry
+            .set_password(token)
+            .map_err(|e| TokenStoreError::Backend(e.to_string()))
     }
 
     fn get_refresh_token(&self, email: &str) -> Result<String, TokenStoreError> {
@@ -65,9 +74,9 @@ impl TokenStore for KeyringTokenStore {
             .map_err(|e| TokenStoreError::Backend(e.to_string()))?;
         match entry.get_password() {
             Ok(s) => Ok(s),
-            Err(keyring::Error::NoEntry) => {
-                Err(TokenStoreError::NotFound { email: email.to_string() })
-            }
+            Err(keyring::Error::NoEntry) => Err(TokenStoreError::NotFound {
+                email: email.to_string(),
+            }),
             Err(e) => Err(TokenStoreError::Backend(e.to_string())),
         }
     }

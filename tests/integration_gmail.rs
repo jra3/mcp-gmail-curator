@@ -33,7 +33,11 @@ async fn lists_labels_against_real_mailbox() {
         .request(reqwest::Method::GET, "labels", &[], None)
         .await
         .expect("list labels");
-    assert!(labels.labels.unwrap_or_default().iter().any(|l| l.name == "INBOX"));
+    assert!(labels
+        .labels
+        .unwrap_or_default()
+        .iter()
+        .any(|l| l.name == "INBOX"));
 }
 
 #[tokio::test]

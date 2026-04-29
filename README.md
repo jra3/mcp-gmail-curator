@@ -7,7 +7,7 @@ Useful for things like: bouncing low-value mail out of your inbox, building filt
 ## Install
 
 ```
-cargo install --git https://github.com/<your-username>/mcp-gmail-curator
+cargo install --git https://github.com/theactualjohnallen/mcp-gmail-curator
 ```
 
 ## Configure

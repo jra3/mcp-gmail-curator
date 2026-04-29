@@ -1,5 +1,5 @@
-use rmcp::Error as McpError;
 use rmcp::schemars;
+use rmcp::Error as McpError;
 use serde::{Deserialize, Serialize};
 
 use crate::gmail::client::GmailClient;
@@ -14,8 +14,13 @@ pub struct DeleteFilterResponse {
     pub deleted: bool,
 }
 
-pub async fn call(client: &GmailClient, args: DeleteFilterArgs) -> Result<DeleteFilterResponse, McpError> {
+pub async fn call(
+    client: &GmailClient,
+    args: DeleteFilterArgs,
+) -> Result<DeleteFilterResponse, McpError> {
     let path = format!("settings/filters/{}", args.filter_id);
-    client.request_no_body(reqwest::Method::DELETE, &path, &[], None).await?;
+    client
+        .request_no_body(reqwest::Method::DELETE, &path, &[], None)
+        .await?;
     Ok(DeleteFilterResponse { deleted: true })
 }

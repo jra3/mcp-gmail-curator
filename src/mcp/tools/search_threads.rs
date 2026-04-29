@@ -1,7 +1,7 @@
 use crate::gmail::client::GmailClient;
 use crate::gmail::types::ThreadList;
-use rmcp::Error as McpError;
 use rmcp::schemars;
+use rmcp::Error as McpError;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]

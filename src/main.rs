@@ -19,6 +19,38 @@ enum Command {
     Status,
 }
 
+/// Shared OAuth grant flow: PKCE dance → loopback callback → token exchange → getProfile.
+/// Returns the authed email address and the resulting tokens.
+async fn run_oauth_grant(
+    label: &str,
+) -> anyhow::Result<(String, mcp_gmail_curator::oauth::flow::AuthorizedTokens)> {
+    use mcp_gmail_curator::oauth::flow::{
+        bind_loopback, build_authorize_url, exchange_code, generate_pkce, wait_for_callback,
+    };
+
+    let pkce = generate_pkce();
+    let state = uuid::Uuid::new_v4().to_string();
+    let (listener, redirect_uri) = bind_loopback().await?;
+    let url = build_authorize_url(&redirect_uri, &state, &pkce.code_challenge);
+    eprintln!("{label}");
+    eprintln!("If your browser doesn't open automatically, visit:\n  {url}");
+    let _ = open::that(&url);
+
+    let code = wait_for_callback(listener, &state).await?;
+    let http = reqwest::Client::new();
+    let tokens = exchange_code(&http, &code, &pkce.code_verifier, &redirect_uri).await?;
+
+    let profile_resp: mcp_gmail_curator::gmail::types::UserProfile = http
+        .get("https://gmail.googleapis.com/gmail/v1/users/me/profile")
+        .bearer_auth(&tokens.access_token)
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok((profile_resp.email_address, tokens))
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -31,45 +63,27 @@ async fn main() -> anyhow::Result<()> {
         Command::Serve => {
             let token_store: std::sync::Arc<dyn mcp_gmail_curator::oauth::tokens::TokenStore> =
                 std::sync::Arc::new(mcp_gmail_curator::oauth::tokens::KeyringTokenStore);
-            let email = mcp_gmail_curator::cli::load_email_from_config()?;
+            let email = match mcp_gmail_curator::cli::load_email_from_config() {
+                Ok(e) => e,
+                Err(e) => {
+                    eprintln!("mcp-gmail-curator: not configured ({e})");
+                    eprintln!("Run `mcp-gmail-curator configure` first to authenticate.");
+                    std::process::exit(1);
+                }
+            };
             let client = std::sync::Arc::new(mcp_gmail_curator::gmail::client::GmailClient::new(
-                email, token_store,
+                email,
+                token_store,
             ));
             mcp_gmail_curator::mcp::server::run_serve(client).await
         }
         Command::Configure => {
-            use mcp_gmail_curator::oauth::flow::{
-                bind_loopback, build_authorize_url, exchange_code, generate_pkce, wait_for_callback,
-            };
             use mcp_gmail_curator::oauth::tokens::{KeyringTokenStore, TokenStore};
 
-            let pkce = generate_pkce();
-            let state = uuid::Uuid::new_v4().to_string();
-
-            let (listener, redirect_uri) = bind_loopback().await?;
-            let url = build_authorize_url(&redirect_uri, &state, &pkce.code_challenge);
-            eprintln!("Opening browser for Google consent…");
-            eprintln!("If it doesn't open automatically, visit:\n  {url}");
-            let _ = open::that(&url);
-
-            let code = wait_for_callback(listener, &state).await?;
-            let http = reqwest::Client::new();
-            let tokens = exchange_code(&http, &code, &pkce.code_verifier, &redirect_uri).await?;
-
-            // Look up email via getProfile.
-            let profile_resp: mcp_gmail_curator::gmail::types::UserProfile = http
-                .get("https://gmail.googleapis.com/gmail/v1/users/me/profile")
-                .bearer_auth(&tokens.access_token)
-                .send()
-                .await?
-                .error_for_status()?
-                .json()
-                .await?;
-            let email = profile_resp.email_address;
-
-            // Persist.
+            let (email, tokens) = run_oauth_grant("Opening browser for Google consent…").await?;
             let store = KeyringTokenStore;
-            store.put_refresh_token(&email, &tokens.refresh_token)
+            store
+                .put_refresh_token(&email, &tokens.refresh_token)
                 .map_err(|e| anyhow::anyhow!(e))?;
             let cfg = mcp_gmail_curator::cli::AccountConfig {
                 email: email.clone(),
@@ -80,38 +94,16 @@ async fn main() -> anyhow::Result<()> {
             println!("Authenticated as {email}");
             println!("Refresh token stored in OS keyring.");
             println!("Add to Claude Code:");
-            println!("  ~/.claude.json  →  mcpServers.gmail-curator.command = \"mcp-gmail-curator\"");
+            println!(
+                "  ~/.claude.json  ->  mcpServers.gmail-curator.command = \"mcp-gmail-curator\""
+            );
             Ok(())
         }
         Command::Reauth => {
-            use mcp_gmail_curator::oauth::flow::{
-                bind_loopback, build_authorize_url, exchange_code, generate_pkce, wait_for_callback,
-            };
             use mcp_gmail_curator::oauth::tokens::{KeyringTokenStore, TokenStore};
 
             let existing = mcp_gmail_curator::cli::load_account().ok();
-
-            let pkce = generate_pkce();
-            let state = uuid::Uuid::new_v4().to_string();
-            let (listener, redirect_uri) = bind_loopback().await?;
-            let url = build_authorize_url(&redirect_uri, &state, &pkce.code_challenge);
-            eprintln!("Re-authenticating. Opening browser…");
-            eprintln!("If it doesn't open automatically, visit:\n  {url}");
-            let _ = open::that(&url);
-
-            let code = wait_for_callback(listener, &state).await?;
-            let http = reqwest::Client::new();
-            let tokens = exchange_code(&http, &code, &pkce.code_verifier, &redirect_uri).await?;
-
-            let profile_resp: mcp_gmail_curator::gmail::types::UserProfile = http
-                .get("https://gmail.googleapis.com/gmail/v1/users/me/profile")
-                .bearer_auth(&tokens.access_token)
-                .send()
-                .await?
-                .error_for_status()?
-                .json()
-                .await?;
-            let email = profile_resp.email_address;
+            let (email, tokens) = run_oauth_grant("Re-authenticating. Opening browser…").await?;
 
             if let Some(prev) = existing.as_ref() {
                 if prev.email != email {
@@ -119,7 +111,6 @@ async fn main() -> anyhow::Result<()> {
                         "warning: granting consent for {email} but previous config used {}; overwriting.",
                         prev.email
                     );
-                    // Clean up the old slot.
                     let store = KeyringTokenStore;
                     let _ = store.delete_refresh_token(&prev.email);
                 }
@@ -154,7 +145,10 @@ async fn main() -> anyhow::Result<()> {
 
             println!("Account: {}", cfg.email);
             println!("Granted: {}", cfg.granted_at);
-            println!("Testing-mode expiry estimate: {}", testing_mode_expiry.to_rfc3339());
+            println!(
+                "Testing-mode expiry estimate: {}",
+                testing_mode_expiry.to_rfc3339()
+            );
             if days_left < 0 {
                 println!("Status: refresh token likely revoked. Run `mcp-gmail-curator reauth`.");
             } else {

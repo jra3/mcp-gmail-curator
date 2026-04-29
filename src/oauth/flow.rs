@@ -3,7 +3,7 @@ use serde::Deserialize;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 use thiserror::Error;
-use tokio::io::{AsyncWriteExt, AsyncBufReadExt};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 /// Result of generating a PKCE pair.
@@ -25,7 +25,11 @@ pub fn generate_pkce() -> PkceChallenge {
     let challenge_bytes = Sha256::digest(code_verifier.as_bytes());
     let code_challenge = URL_SAFE_NO_PAD.encode(challenge_bytes);
 
-    PkceChallenge { code_verifier, code_challenge, method: "S256" }
+    PkceChallenge {
+        code_verifier,
+        code_challenge,
+        method: "S256",
+    }
 }
 
 /// Build the Google OAuth authorize URL with PKCE + offline access + forced consent.
@@ -87,7 +91,10 @@ pub enum ListenerError {
     #[error("oauth error returned by Google: {0}")]
     OAuthError(String),
     #[error("state mismatch: expected {expected}, got {got:?}")]
-    StateMismatch { expected: String, got: Option<String> },
+    StateMismatch {
+        expected: String,
+        got: Option<String>,
+    },
 }
 
 /// Bind a loopback listener on a random port.
@@ -111,17 +118,26 @@ pub async fn wait_for_callback(
     let (read_half, mut write_half) = stream.split();
     let mut reader = tokio::io::BufReader::new(read_half);
     let mut request_line = String::new();
-    reader.read_line(&mut request_line).await.map_err(ListenerError::Io)?;
-    let params = parse_callback_request_line(request_line.trim_end())
-        .map_err(ListenerError::BadRequest)?;
+    reader
+        .read_line(&mut request_line)
+        .await
+        .map_err(ListenerError::Io)?;
+    let params =
+        parse_callback_request_line(request_line.trim_end()).map_err(ListenerError::BadRequest)?;
 
     let body = b"<html><body><h1>Authentication complete.</h1><p>You can close this window.</p></body></html>";
     let response = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
-    write_half.write_all(response.as_bytes()).await.map_err(ListenerError::Io)?;
-    write_half.write_all(body).await.map_err(ListenerError::Io)?;
+    write_half
+        .write_all(response.as_bytes())
+        .await
+        .map_err(ListenerError::Io)?;
+    write_half
+        .write_all(body)
+        .await
+        .map_err(ListenerError::Io)?;
     write_half.shutdown().await.ok();
 
     if let Some(err) = params.error {
@@ -133,7 +149,9 @@ pub async fn wait_for_callback(
             got: params.state,
         });
     }
-    params.code.ok_or_else(|| ListenerError::BadRequest("missing code".into()))
+    params
+        .code
+        .ok_or_else(|| ListenerError::BadRequest("missing code".into()))
 }
 
 #[derive(Debug, Deserialize)]
@@ -166,7 +184,9 @@ pub enum ExchangeError {
     Network(#[from] reqwest::Error),
     #[error("token endpoint returned status {status}: {body}")]
     HttpStatus { status: u16, body: String },
-    #[error("missing refresh_token in response (did you forget access_type=offline + prompt=consent?)")]
+    #[error(
+        "missing refresh_token in response (did you forget access_type=offline + prompt=consent?)"
+    )]
     MissingRefreshToken,
     #[error("token revoked (invalid_grant)")]
     Revoked,
@@ -198,19 +218,28 @@ pub async fn exchange_code(
     let status = resp.status();
     let body = resp.text().await?;
     if !status.is_success() {
-        return Err(ExchangeError::HttpStatus { status: status.as_u16(), body });
+        return Err(ExchangeError::HttpStatus {
+            status: status.as_u16(),
+            body,
+        });
     }
     let parsed: GoogleTokenResponse =
         serde_json::from_str(&body).map_err(|e| ExchangeError::HttpStatus {
             status: 200,
             body: format!("malformed JSON: {e}"),
         })?;
-    let refresh_token = parsed.refresh_token.ok_or(ExchangeError::MissingRefreshToken)?;
+    let refresh_token = parsed
+        .refresh_token
+        .ok_or(ExchangeError::MissingRefreshToken)?;
     let expires_at = Instant::now() + Duration::from_secs(parsed.expires_in.saturating_sub(60));
     Ok(AuthorizedTokens {
         access_token: parsed.access_token,
         refresh_token,
-        scopes: parsed.scope.split_whitespace().map(str::to_string).collect(),
+        scopes: parsed
+            .scope
+            .split_whitespace()
+            .map(str::to_string)
+            .collect(),
         expires_at,
     })
 }
@@ -236,7 +265,10 @@ pub async fn refresh_access_token(
         if body.contains("invalid_grant") {
             return Err(ExchangeError::Revoked);
         }
-        return Err(ExchangeError::HttpStatus { status: status.as_u16(), body });
+        return Err(ExchangeError::HttpStatus {
+            status: status.as_u16(),
+            body,
+        });
     }
     let parsed: GoogleTokenResponse =
         serde_json::from_str(&body).map_err(|e| ExchangeError::HttpStatus {
@@ -244,7 +276,10 @@ pub async fn refresh_access_token(
             body: format!("malformed JSON: {e}"),
         })?;
     let expires_at = Instant::now() + Duration::from_secs(parsed.expires_in.saturating_sub(60));
-    Ok(RefreshedToken { access_token: parsed.access_token, expires_at })
+    Ok(RefreshedToken {
+        access_token: parsed.access_token,
+        expires_at,
+    })
 }
 
 #[cfg(test)]
@@ -313,9 +348,7 @@ mod tests {
         let (listener, redirect_uri) = bind_loopback().await.unwrap();
         let url = redirect_uri.clone();
         // Simulate Google's redirect by hitting the listener with a GET.
-        let server = tokio::spawn(async move {
-            wait_for_callback(listener, "the-state").await
-        });
+        let server = tokio::spawn(async move { wait_for_callback(listener, "the-state").await });
         let client_response = reqwest::get(format!("{url}/?code=the-code&state=the-state"))
             .await
             .unwrap();
@@ -328,10 +361,11 @@ mod tests {
     async fn listener_rejects_state_mismatch() {
         let (listener, redirect_uri) = bind_loopback().await.unwrap();
         let url = redirect_uri.clone();
-        let server = tokio::spawn(async move {
-            wait_for_callback(listener, "expected-state").await
-        });
-        let _ = reqwest::get(format!("{url}/?code=c&state=wrong-state")).await.unwrap();
+        let server =
+            tokio::spawn(async move { wait_for_callback(listener, "expected-state").await });
+        let _ = reqwest::get(format!("{url}/?code=c&state=wrong-state"))
+            .await
+            .unwrap();
         let err = server.await.unwrap().unwrap_err();
         assert!(matches!(err, ListenerError::StateMismatch { .. }));
     }

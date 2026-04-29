@@ -54,7 +54,7 @@ pub struct MessageHeader {
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct MessageBody {
-    pub data: Option<String>,         // base64url
+    pub data: Option<String>, // base64url
     pub size: Option<u64>,
     #[serde(rename = "attachmentId")]
     pub attachment_id: Option<String>,
@@ -91,9 +91,15 @@ pub struct Label {
 #[derive(Debug, Serialize)]
 pub struct CreateLabelRequest {
     pub name: String,
-    #[serde(rename = "labelListVisibility", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "labelListVisibility",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub label_list_visibility: Option<String>,
-    #[serde(rename = "messageListVisibility", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "messageListVisibility",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub message_list_visibility: Option<String>,
 }
 
@@ -172,7 +178,10 @@ mod tests {
         assert!(json.contains("\"addLabelIds\":[\"Label_X\"]"));
         assert!(!json.contains("\"id\":")); // omitted when None
         let back: Filter = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.action.add_label_ids.as_deref(), Some(&["Label_X".to_string()][..]));
+        assert_eq!(
+            back.action.add_label_ids.as_deref(),
+            Some(&["Label_X".to_string()][..])
+        );
     }
 
     #[test]

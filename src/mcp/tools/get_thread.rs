@@ -1,8 +1,8 @@
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use crate::gmail::client::GmailClient;
 use crate::gmail::types::{MessageHeader, MessagePayload, ThreadFull};
-use rmcp::Error as McpError;
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use rmcp::schemars;
+use rmcp::Error as McpError;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -34,7 +34,10 @@ pub struct HeaderOut {
     pub value: String,
 }
 
-pub async fn call(client: &GmailClient, args: GetThreadArgs) -> Result<GetThreadResponse, McpError> {
+pub async fn call(
+    client: &GmailClient,
+    args: GetThreadArgs,
+) -> Result<GetThreadResponse, McpError> {
     let path = format!("threads/{}", args.thread_id);
     let format_param = args.format.as_deref().unwrap_or("full");
     let q: Vec<(&str, &str)> = vec![("format", format_param)];
@@ -68,7 +71,10 @@ pub async fn call(client: &GmailClient, args: GetThreadArgs) -> Result<GetThread
         })
         .collect();
 
-    Ok(GetThreadResponse { id: raw.id, messages })
+    Ok(GetThreadResponse {
+        id: raw.id,
+        messages,
+    })
 }
 
 fn extract_bodies(payload: Option<&MessagePayload>) -> (Option<String>, Option<String>) {

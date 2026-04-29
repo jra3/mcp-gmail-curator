@@ -27,7 +27,12 @@ impl GmailClient {
             .timeout(Duration::from_secs(30))
             .build()
             .expect("reqwest client");
-        Self { http, email, token_store, cache: Mutex::new(None) }
+        Self {
+            http,
+            email,
+            token_store,
+            cache: Mutex::new(None),
+        }
     }
 
     pub fn email(&self) -> &str {
@@ -66,7 +71,10 @@ impl GmailClient {
     where
         T: serde::de::DeserializeOwned,
     {
-        let token = self.access_token().await.map_err(super::errors::GmailError::from_exchange)?;
+        let token = self
+            .access_token()
+            .await
+            .map_err(super::errors::GmailError::from_exchange)?;
         let url = format!("https://gmail.googleapis.com/gmail/v1/users/me/{path}");
         let mut req = self.http.request(method, &url).bearer_auth(&token);
         if !query.is_empty() {
@@ -75,14 +83,21 @@ impl GmailClient {
         if let Some(b) = body {
             req = req.json(&b);
         }
-        let resp = req.send().await.map_err(super::errors::GmailError::from_reqwest)?;
+        let resp = req
+            .send()
+            .await
+            .map_err(super::errors::GmailError::from_reqwest)?;
         let status = resp.status();
-        let body_text = resp.text().await.map_err(super::errors::GmailError::from_reqwest)?;
+        let body_text = resp
+            .text()
+            .await
+            .map_err(super::errors::GmailError::from_reqwest)?;
         if !status.is_success() {
             return Err(super::errors::GmailError::from_status(status, &body_text));
         }
-        serde_json::from_str::<T>(&body_text)
-            .map_err(|e| super::errors::GmailError::Internal(format!("response parse: {e}; body: {body_text}")))
+        serde_json::from_str::<T>(&body_text).map_err(|e| {
+            super::errors::GmailError::Internal(format!("response parse: {e}; body: {body_text}"))
+        })
     }
 
     /// Like `request` but for endpoints that return 204 No Content.
@@ -93,7 +108,10 @@ impl GmailClient {
         query: &[(&str, &str)],
         body: Option<serde_json::Value>,
     ) -> Result<(), super::errors::GmailError> {
-        let token = self.access_token().await.map_err(super::errors::GmailError::from_exchange)?;
+        let token = self
+            .access_token()
+            .await
+            .map_err(super::errors::GmailError::from_exchange)?;
         let url = format!("https://gmail.googleapis.com/gmail/v1/users/me/{path}");
         let mut req = self.http.request(method, &url).bearer_auth(&token);
         if !query.is_empty() {
@@ -102,7 +120,10 @@ impl GmailClient {
         if let Some(b) = body {
             req = req.json(&b);
         }
-        let resp = req.send().await.map_err(super::errors::GmailError::from_reqwest)?;
+        let resp = req
+            .send()
+            .await
+            .map_err(super::errors::GmailError::from_reqwest)?;
         let status = resp.status();
         if !status.is_success() {
             let body_text = resp.text().await.unwrap_or_default();

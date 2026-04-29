@@ -1,5 +1,5 @@
-use rmcp::Error as McpError;
 use rmcp::schemars;
+use rmcp::Error as McpError;
 use serde::{Deserialize, Serialize};
 
 use crate::gmail::client::GmailClient;
@@ -22,7 +22,10 @@ pub struct BatchModifyResponse {
     pub modified: usize,
 }
 
-pub async fn call(client: &GmailClient, args: BatchModifyArgs) -> Result<BatchModifyResponse, McpError> {
+pub async fn call(
+    client: &GmailClient,
+    args: BatchModifyArgs,
+) -> Result<BatchModifyResponse, McpError> {
     if args.thread_ids.is_empty() {
         return Err(McpError::invalid_params("thread_ids cannot be empty", None));
     }
@@ -46,9 +49,15 @@ pub async fn call(client: &GmailClient, args: BatchModifyArgs) -> Result<BatchMo
         add_label_ids: args.add_label_ids.filter(|v| !v.is_empty()),
         remove_label_ids: args.remove_label_ids.filter(|v| !v.is_empty()),
     };
-    let body = serde_json::to_value(&req).map_err(|e| McpError::internal_error(e.to_string(), None))?;
+    let body =
+        serde_json::to_value(&req).map_err(|e| McpError::internal_error(e.to_string(), None))?;
     client
-        .request_no_body(reqwest::Method::POST, "threads/batchModify", &[], Some(body))
+        .request_no_body(
+            reqwest::Method::POST,
+            "threads/batchModify",
+            &[],
+            Some(body),
+        )
         .await?;
     Ok(BatchModifyResponse { modified: count })
 }
