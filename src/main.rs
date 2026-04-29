@@ -29,7 +29,13 @@ async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command.unwrap_or(Command::Serve) {
         Command::Serve => {
-            anyhow::bail!("serve not yet implemented");
+            let token_store: std::sync::Arc<dyn mcp_gmail_curator::oauth::tokens::TokenStore> =
+                std::sync::Arc::new(mcp_gmail_curator::oauth::tokens::KeyringTokenStore);
+            let email = mcp_gmail_curator::cli::load_email_from_config()?;
+            let client = std::sync::Arc::new(mcp_gmail_curator::gmail::client::GmailClient::new(
+                email, token_store,
+            ));
+            mcp_gmail_curator::mcp::server::run_serve(client).await
         }
         Command::Configure => {
             anyhow::bail!("configure not yet implemented");

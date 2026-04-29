@@ -1,1 +1,1 @@
-#![allow(dead_code)]
+// Tool modules registered as they land in subsequent tasks.
