@@ -6,9 +6,23 @@ Useful for things like: bouncing low-value mail out of your inbox, building filt
 
 ## Install
 
-```
-cargo install --git https://github.com/theactualjohnallen/mcp-gmail-curator
-```
+You need to register your own Google Cloud OAuth client (Desktop type) and bake its credentials into the binary at compile time.
+
+1. **Create an OAuth client** in your own GCP project:
+   - https://console.cloud.google.com → APIs & Services → Credentials → "Create Credentials" → "OAuth client ID" → Application type: **Desktop app**.
+   - On the consent screen, add the Gmail scopes used by this MCP: `gmail.readonly`, `gmail.modify`, `gmail.settings.basic`.
+   - Add your Google account as a Test user (until you publish — see the 7-day caveat below).
+
+2. **Drop the credentials into `.secrets/`** (gitignored):
+   ```
+   git clone https://github.com/jra3/mcp-gmail-curator
+   cd mcp-gmail-curator
+   mkdir -p .secrets
+   printf '%s' 'YOUR-CLIENT-ID.apps.googleusercontent.com' > .secrets/oauth_client_id
+   printf '%s' 'GOCSPX-YOUR-SECRET' > .secrets/oauth_client_secret
+   cargo install --path .
+   ```
+   Each file holds a single value, no quotes, no trailing newline. The binary embeds them via `include_str!` at compile time; the source repo ships no credentials.
 
 ## Configure
 

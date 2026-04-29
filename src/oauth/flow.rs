@@ -1,4 +1,4 @@
-use crate::config::{OAUTH_CLIENT_ID, SCOPES};
+use crate::config::{oauth_client_id, oauth_client_secret, SCOPES};
 use serde::Deserialize;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
@@ -36,7 +36,7 @@ pub fn generate_pkce() -> PkceChallenge {
 pub fn build_authorize_url(redirect_uri: &str, state: &str, code_challenge: &str) -> String {
     let scope = SCOPES.join(" ");
     let params = [
-        ("client_id", OAUTH_CLIENT_ID),
+        ("client_id", oauth_client_id()),
         ("redirect_uri", redirect_uri),
         ("response_type", "code"),
         ("scope", scope.as_str()),
@@ -206,8 +206,8 @@ pub async fn exchange_code(
     let resp = http
         .post(TOKEN_ENDPOINT)
         .form(&[
-            ("client_id", crate::config::OAUTH_CLIENT_ID),
-            ("client_secret", crate::config::OAUTH_CLIENT_SECRET),
+            ("client_id", oauth_client_id()),
+            ("client_secret", oauth_client_secret()),
             ("code", code),
             ("code_verifier", code_verifier),
             ("grant_type", "authorization_code"),
@@ -252,8 +252,8 @@ pub async fn refresh_access_token(
     let resp = http
         .post(TOKEN_ENDPOINT)
         .form(&[
-            ("client_id", crate::config::OAUTH_CLIENT_ID),
-            ("client_secret", crate::config::OAUTH_CLIENT_SECRET),
+            ("client_id", oauth_client_id()),
+            ("client_secret", oauth_client_secret()),
             ("refresh_token", refresh_token),
             ("grant_type", "refresh_token"),
         ])
