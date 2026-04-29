@@ -45,10 +45,6 @@ fn initialize_handshake_succeeds() {
 
 #[test]
 fn lists_whoami_tool() {
-    use std::io::{BufRead, BufReader, Write};
-    use std::process::{Command, Stdio};
-    use std::time::Duration;
-
     let mut child = Command::new(env!("CARGO_BIN_EXE_mcp-gmail-curator"))
         .arg("serve")
         .env("MCP_GMAIL_CURATOR_TEST_EMAIL", "test@example.com")

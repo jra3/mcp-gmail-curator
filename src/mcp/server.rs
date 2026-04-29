@@ -28,6 +28,7 @@ use rmcp::{
         CallToolResult, Content, Implementation, ServerCapabilities, ServerInfo,
     },
     tool,
+    transport::stdio,
     Error as McpError,
 };
 
@@ -80,5 +81,3 @@ pub async fn run_serve(client: Arc<GmailClient>) -> anyhow::Result<()> {
     service.waiting().await?;
     Ok(())
 }
-
-use rmcp::transport::stdio;
