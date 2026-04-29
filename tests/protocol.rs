@@ -92,11 +92,18 @@ fn lists_all_tools() {
         }
     }
 
-    for tool_name in ["whoami", "list_labels", "search_threads", "get_thread", "list_filters"] {
-        assert!(
-            line.contains(&format!("\"{tool_name}\"")),
-            "missing {tool_name}: {line}"
-        );
+    for tool_name in [
+        "whoami",
+        "list_labels",
+        "search_threads",
+        "get_thread",
+        "list_filters",
+        "create_label",
+        "batch_modify_threads",
+        "create_filter",
+        "delete_filter",
+    ] {
+        assert!(line.contains(&format!("\"{tool_name}\"")), "missing {tool_name}: {line}");
     }
 
     child.kill().ok();

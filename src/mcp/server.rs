@@ -81,6 +81,38 @@ impl GmailMcp {
     async fn list_filters(&self) -> Result<CallToolResult, McpError> {
         ok_json(crate::mcp::tools::list_filters::call(&self.client).await?)
     }
+
+    #[tool(description = "Create a new user label and return its ID. Visibility fields default to 'labelShow' / 'show'.")]
+    async fn create_label(
+        &self,
+        #[tool(aggr)] args: crate::mcp::tools::create_label::CreateLabelArgs,
+    ) -> Result<CallToolResult, McpError> {
+        ok_json(crate::mcp::tools::create_label::call(&self.client, args).await?)
+    }
+
+    #[tool(description = "Add and/or remove labels on up to 1000 threads in one API call. Replaces N×label_thread + N×unlabel_thread sequences.")]
+    async fn batch_modify_threads(
+        &self,
+        #[tool(aggr)] args: crate::mcp::tools::batch_modify_threads::BatchModifyArgs,
+    ) -> Result<CallToolResult, McpError> {
+        ok_json(crate::mcp::tools::batch_modify_threads::call(&self.client, args).await?)
+    }
+
+    #[tool(description = "Create a Gmail filter. To 'edit' a filter, delete and recreate (Gmail provides no update endpoint).")]
+    async fn create_filter(
+        &self,
+        #[tool(aggr)] args: crate::mcp::tools::create_filter::CreateFilterArgs,
+    ) -> Result<CallToolResult, McpError> {
+        ok_json(crate::mcp::tools::create_filter::call(&self.client, args).await?)
+    }
+
+    #[tool(description = "Delete a Gmail filter by ID. Permanent (Gmail has no update endpoint; edit = delete + create).")]
+    async fn delete_filter(
+        &self,
+        #[tool(aggr)] args: crate::mcp::tools::delete_filter::DeleteFilterArgs,
+    ) -> Result<CallToolResult, McpError> {
+        ok_json(crate::mcp::tools::delete_filter::call(&self.client, args).await?)
+    }
 }
 
 // ---------------------------------------------------------------------------
