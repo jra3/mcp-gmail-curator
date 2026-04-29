@@ -51,6 +51,36 @@ impl GmailMcp {
         let resp = crate::mcp::tools::whoami::build_response(self.client.email());
         Ok(CallToolResult::success(vec![Content::json(resp)?]))
     }
+
+    #[tool(description = "List all labels (system + user-defined) in the mailbox.")]
+    async fn list_labels(&self) -> Result<CallToolResult, McpError> {
+        let resp = crate::mcp::tools::list_labels::call(&self.client).await?;
+        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+    }
+
+    #[tool(description = "List threads matching a Gmail search query. Uses Gmail search syntax (e.g. 'in:inbox newer_than:1d').")]
+    async fn search_threads(
+        &self,
+        #[tool(aggr)] args: crate::mcp::tools::search_threads::SearchThreadsArgs,
+    ) -> Result<CallToolResult, McpError> {
+        let resp = crate::mcp::tools::search_threads::call(&self.client, args).await?;
+        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+    }
+
+    #[tool(description = "Fetch the full content of a thread by ID. format='full' (default) includes message bodies; 'minimal' skips them.")]
+    async fn get_thread(
+        &self,
+        #[tool(aggr)] args: crate::mcp::tools::get_thread::GetThreadArgs,
+    ) -> Result<CallToolResult, McpError> {
+        let resp = crate::mcp::tools::get_thread::call(&self.client, args).await?;
+        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+    }
+
+    #[tool(description = "List all Gmail filters configured for the mailbox.")]
+    async fn list_filters(&self) -> Result<CallToolResult, McpError> {
+        let resp = crate::mcp::tools::list_filters::call(&self.client).await?;
+        Ok(CallToolResult::success(vec![Content::json(resp)?]))
+    }
 }
 
 // ---------------------------------------------------------------------------

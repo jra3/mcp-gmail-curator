@@ -92,7 +92,12 @@ fn lists_whoami_tool() {
         }
     }
 
-    assert!(line.contains("\"whoami\""), "tool whoami not in tools/list response: {line}");
+    for tool_name in ["whoami", "list_labels", "search_threads", "get_thread", "list_filters"] {
+        assert!(
+            line.contains(&format!("\"{tool_name}\"")),
+            "missing {tool_name}: {line}"
+        );
+    }
 
     child.kill().ok();
     child.wait().ok();

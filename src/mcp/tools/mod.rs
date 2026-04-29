@@ -4,4 +4,8 @@
 // that implements `ServerHandler`.  Each module here provides the helper
 // types and free functions that the server delegates to.
 
+pub mod get_thread;
+pub mod list_filters;
+pub mod list_labels;
+pub mod search_threads;
 pub mod whoami;
