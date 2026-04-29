@@ -1,5 +1,7 @@
 use crate::config::{OAUTH_CLIENT_ID, SCOPES};
+use serde::Deserialize;
 use std::net::SocketAddr;
+use std::time::{Duration, Instant};
 use thiserror::Error;
 use tokio::io::{AsyncWriteExt, AsyncBufReadExt};
 use tokio::net::TcpListener;
@@ -134,6 +136,115 @@ pub async fn wait_for_callback(
     params.code.ok_or_else(|| ListenerError::BadRequest("missing code".into()))
 }
 
+#[derive(Debug, Deserialize)]
+struct GoogleTokenResponse {
+    access_token: String,
+    expires_in: u64,
+    refresh_token: Option<String>,
+    scope: String,
+    #[allow(dead_code)]
+    token_type: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct AuthorizedTokens {
+    pub access_token: String,
+    pub refresh_token: String,
+    pub scopes: Vec<String>,
+    pub expires_at: Instant,
+}
+
+#[derive(Debug, Clone)]
+pub struct RefreshedToken {
+    pub access_token: String,
+    pub expires_at: Instant,
+}
+
+#[derive(Debug, Error)]
+pub enum ExchangeError {
+    #[error("network error: {0}")]
+    Network(#[from] reqwest::Error),
+    #[error("token endpoint returned status {status}: {body}")]
+    HttpStatus { status: u16, body: String },
+    #[error("missing refresh_token in response (did you forget access_type=offline + prompt=consent?)")]
+    MissingRefreshToken,
+    #[error("token revoked (invalid_grant)")]
+    Revoked,
+}
+
+const TOKEN_ENDPOINT: &str = "https://oauth2.googleapis.com/token";
+
+/// Exchange the authorization code for tokens (initial grant).
+pub async fn exchange_code(
+    http: &reqwest::Client,
+    code: &str,
+    code_verifier: &str,
+    redirect_uri: &str,
+) -> Result<AuthorizedTokens, ExchangeError> {
+    let resp = http
+        .post(TOKEN_ENDPOINT)
+        .form(&[
+            ("client_id", crate::config::OAUTH_CLIENT_ID),
+            ("client_secret", crate::config::OAUTH_CLIENT_SECRET),
+            ("code", code),
+            ("code_verifier", code_verifier),
+            ("grant_type", "authorization_code"),
+            ("redirect_uri", redirect_uri),
+        ])
+        .send()
+        .await?;
+    let status = resp.status();
+    let body = resp.text().await?;
+    if !status.is_success() {
+        return Err(ExchangeError::HttpStatus { status: status.as_u16(), body });
+    }
+    let parsed: GoogleTokenResponse =
+        serde_json::from_str(&body).map_err(|e| ExchangeError::HttpStatus {
+            status: 200,
+            body: format!("malformed JSON: {e}"),
+        })?;
+    let refresh_token = parsed.refresh_token.ok_or(ExchangeError::MissingRefreshToken)?;
+    let expires_at = Instant::now() + Duration::from_secs(parsed.expires_in.saturating_sub(60));
+    Ok(AuthorizedTokens {
+        access_token: parsed.access_token,
+        refresh_token,
+        scopes: parsed.scope.split_whitespace().map(str::to_string).collect(),
+        expires_at,
+    })
+}
+
+/// Refresh an access token using a stored refresh token.
+pub async fn refresh_access_token(
+    http: &reqwest::Client,
+    refresh_token: &str,
+) -> Result<RefreshedToken, ExchangeError> {
+    let resp = http
+        .post(TOKEN_ENDPOINT)
+        .form(&[
+            ("client_id", crate::config::OAUTH_CLIENT_ID),
+            ("client_secret", crate::config::OAUTH_CLIENT_SECRET),
+            ("refresh_token", refresh_token),
+            ("grant_type", "refresh_token"),
+        ])
+        .send()
+        .await?;
+    let status = resp.status();
+    let body = resp.text().await?;
+    if !status.is_success() {
+        if body.contains("invalid_grant") {
+            return Err(ExchangeError::Revoked);
+        }
+        return Err(ExchangeError::HttpStatus { status: status.as_u16(), body });
+    }
+    let parsed: GoogleTokenResponse =
+        serde_json::from_str(&body).map_err(|e| ExchangeError::HttpStatus {
+            status: 200,
+            body: format!("malformed JSON: {e}"),
+        })?;
+    let expires_at = Instant::now() + Duration::from_secs(parsed.expires_in.saturating_sub(60));
+    Ok(RefreshedToken { access_token: parsed.access_token, expires_at })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,5 +332,21 @@ mod tests {
         let _ = reqwest::get(format!("{url}/?code=c&state=wrong-state")).await.unwrap();
         let err = server.await.unwrap().unwrap_err();
         assert!(matches!(err, ListenerError::StateMismatch { .. }));
+    }
+
+    // GoogleTokenResponse parsing tests
+    #[test]
+    fn parses_valid_token_response() {
+        let body = r#"{"access_token":"a","expires_in":3600,"refresh_token":"r","scope":"https://www.googleapis.com/auth/gmail.modify","token_type":"Bearer"}"#;
+        let parsed: GoogleTokenResponse = serde_json::from_str(body).unwrap();
+        assert_eq!(parsed.access_token, "a");
+        assert_eq!(parsed.refresh_token.as_deref(), Some("r"));
+    }
+
+    #[test]
+    fn parses_refresh_response_without_refresh_token() {
+        let body = r#"{"access_token":"a2","expires_in":3500,"scope":"x","token_type":"Bearer"}"#;
+        let parsed: GoogleTokenResponse = serde_json::from_str(body).unwrap();
+        assert!(parsed.refresh_token.is_none());
     }
 }
